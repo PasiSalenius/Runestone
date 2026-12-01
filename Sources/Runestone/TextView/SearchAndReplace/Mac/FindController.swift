@@ -223,7 +223,7 @@ final class FindController: NSObject {
         searchQueue.addOperation(operation)
     }
 
-    private func updateReplaceButtonState() {
+    func updateReplaceButtonState() {
         guard let textView else {
             findPanel.setReplaceEnabled(false)
             return

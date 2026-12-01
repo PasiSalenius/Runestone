@@ -223,6 +223,7 @@ final class FindPanel: NSView {
     }
 
     func setReplaceEnabled(_ enabled: Bool) {
+        replaceField.isEnabled = enabled
         replaceButton.isEnabled = enabled
         replaceAllButton.isEnabled = enabled
     }

@@ -54,6 +54,10 @@ open class TextView: NSView, NSMenuItemValidation {
         set {
             if newValue != isEditable {
                 textViewController.isEditable = newValue
+
+                if FindController.shared.textView === self {
+                    FindController.shared.updateReplaceButtonState()
+                }
             }
         }
     }
@@ -776,8 +780,12 @@ open class TextView: NSView, NSMenuItemValidation {
             // These are enabled if there are search results
             return true
         } else if menuItem.action == #selector(performTextFinderAction(_:)) {
-            // Enable NSTextFinder actions (bridged to custom find panel on macOS 12+)
-            return true
+            switch NSTextFinder.Action(rawValue: menuItem.tag) {
+            case .showReplaceInterface, .replace, .replaceAndFind, .replaceAll, .replaceAllInSelection:
+                return isEditable
+            default:
+                return true
+            }
         } else if menuItem.action == #selector(uppercaseWord(_:)) ||
                   menuItem.action == #selector(lowercaseWord(_:)) ||
                   menuItem.action == #selector(capitalizeWord(_:)) {
