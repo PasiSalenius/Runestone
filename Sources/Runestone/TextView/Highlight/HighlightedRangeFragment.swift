@@ -7,14 +7,16 @@ final class HighlightedRangeFragment: Equatable {
     let color: MultiPlatformColor
     let textColor: MultiPlatformColor?
     let cornerRadius: CGFloat
+    let underlineColor: MultiPlatformColor?
 
-    init(range: NSRange, containsStart: Bool, containsEnd: Bool, color: MultiPlatformColor, textColor: MultiPlatformColor? = nil, cornerRadius: CGFloat) {
+    init(range: NSRange, containsStart: Bool, containsEnd: Bool, color: MultiPlatformColor, textColor: MultiPlatformColor? = nil, cornerRadius: CGFloat, underlineColor: MultiPlatformColor?) {
         self.range = range
         self.containsStart = containsStart
         self.containsEnd = containsEnd
         self.color = color
         self.textColor = textColor
         self.cornerRadius = cornerRadius
+        self.underlineColor = underlineColor
     }
 }
 
@@ -26,5 +28,6 @@ extension HighlightedRangeFragment {
         && lhs.color == rhs.color
         && lhs.textColor == rhs.textColor
         && lhs.cornerRadius == rhs.cornerRadius
+        && lhs.underlineColor == rhs.underlineColor
     }
 }

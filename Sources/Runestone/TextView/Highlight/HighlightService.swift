@@ -78,7 +78,8 @@ private extension HighlightService {
                                                                         containsEnd: containsEnd,
                                                                         color: highlightedRange.color,
                                                                         textColor: highlightedRange.textColor,
-                                                                        cornerRadius: highlightedRange.cornerRadius)
+                                                                        cornerRadius: highlightedRange.cornerRadius,
+                                                                        underlineColor: highlightedRange.underlineColor)
                 result[line.id, default: []].append(highlightedRangeFragment)
             }
         }
@@ -102,7 +103,8 @@ private extension HighlightService {
                                             containsEnd: containsEnd,
                                             color: lineHighlightedRangeFragment.color,
                                             textColor: lineHighlightedRangeFragment.textColor,
-                                            cornerRadius: lineHighlightedRangeFragment.cornerRadius)
+                                            cornerRadius: lineHighlightedRangeFragment.cornerRadius,
+                                            underlineColor: lineHighlightedRangeFragment.underlineColor)
         }
     }
 }

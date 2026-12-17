@@ -75,7 +75,25 @@ private extension LineFragmentRenderer {
                 context.addPath(endPath)
                 context.fillPath()
             }
+            if let underlineColor = highlightedRange.underlineColor {
+                drawDottedUnderline(to: context, color: underlineColor, from: startX, to: endX)
+            }
         }
+        context.restoreGState()
+    }
+
+    private func drawDottedUnderline(to context: CGContext, color: MultiPlatformColor, from startX: CGFloat, to endX: CGFloat) {
+        let dotDiameter: CGFloat = 2
+        let dotSpacing: CGFloat = 3.5
+        let y = lineFragment.scaledSize.height - dotDiameter / 2
+        context.saveGState()
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(dotDiameter)
+        context.setLineCap(.round)
+        context.setLineDash(phase: 0, lengths: [0, dotSpacing])
+        context.move(to: CGPoint(x: startX + dotDiameter / 2, y: y))
+        context.addLine(to: CGPoint(x: endX - dotDiameter / 2, y: y))
+        context.strokePath()
         context.restoreGState()
     }
 
