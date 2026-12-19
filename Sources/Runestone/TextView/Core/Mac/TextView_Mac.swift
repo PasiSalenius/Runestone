@@ -467,7 +467,7 @@ open class TextView: NSView, NSMenuItemValidation {
     private(set) lazy var textViewController = TextViewController(textView: self, scrollView: scrollView)
     let scrollContentView = FlippedView()
 
-    private let scrollView = NSScrollView()
+    private let scrollView: NSScrollView
     private let caretView = CaretView()
     private let selectionViewReuseQueue = ViewReuseQueue<String, LineSelectionView>()
     private var menuItemTargets: [MenuItemTarget] = []
@@ -504,13 +504,21 @@ open class TextView: NSView, NSMenuItemValidation {
     }
 
     /// Create a new text view.
-    public init() {
+    public convenience init() {
+        self.init(scrollView: NSScrollView())
+    }
+
+    /// Create a new text view that scrolls its content in the given scroll view.
+    /// - Parameter scrollView: The scroll view to use, for example a subclass that installs custom scrollers.
+    public init(scrollView: NSScrollView) {
+        self.scrollView = scrollView
         super.init(frame: .zero)
         setup()
     }
 
     /// Create a new text view from a XIB or Storyboard.
     public required init?(coder: NSCoder) {
+        scrollView = NSScrollView()
         super.init(coder: coder)
         setup()
     }
@@ -523,6 +531,7 @@ open class TextView: NSView, NSMenuItemValidation {
         scrollView.drawsBackground = false
         scrollView.documentView = scrollContentView
         scrollView.contentView.postsBoundsChangedNotifications = true
+        scrollView.contentView.postsFrameChangedNotifications = true
         scrollContentView.addSubview(textViewController.layoutManager.linesContainerView)
         scrollContentView.addSubview(caretView)
         scrollView.addSubview(textViewController.layoutManager.gutterContainerView)
@@ -531,6 +540,7 @@ open class TextView: NSView, NSMenuItemValidation {
         setNeedsLayout()
         setupWindowObservers()
         setupScrollViewBoundsDidChangeObserver()
+        setupScrollViewFrameDidChangeObserver()
         setupMenu()
     }
 
@@ -830,9 +840,23 @@ private extension TextView {
         )
     }
 
+    private func setupScrollViewFrameDidChangeObserver() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(scrollViewFrameDidChange),
+            name: NSView.frameDidChangeNotification,
+            object: scrollView.contentView
+        )
+    }
+
     @objc private func scrollViewBoundsDidChange() {
         textViewController.viewport = CGRect(origin: scrollView.contentOffset, size: frame.size)
         textViewController.layoutIfNeeded()
+    }
+
+    @objc private func scrollViewFrameDidChange() {
+        textViewController.updateScrollerVisibility()
+        setNeedsLayout()
     }
 
     private func scrollToVisibleLocationIfNeeded() {
