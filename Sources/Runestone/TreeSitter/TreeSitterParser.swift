@@ -29,21 +29,35 @@ final class TreeSitterParser {
     }
 
     func parse(_ string: NSString, oldTree: TreeSitterTree? = nil) -> TreeSitterTree? {
-        guard string.length > 0 else {
+        guard let encodedText = encode(string) else {
             return nil
         }
-        guard let stringEncoding = encoding.stringEncoding else {
-            return nil
+        return parse(encodedText, oldTree: oldTree)
+    }
+
+    func parse(_ encodedText: Data, oldTree: TreeSitterTree? = nil) -> TreeSitterTree? {
+        let newTreePointer = encodedText.withUnsafeBytes { bytes in
+            let buffer = bytes.bindMemory(to: CChar.self)
+            return ts_parser_parse_string_encoding(pointer, oldTree?.pointer, buffer.baseAddress, UInt32(buffer.count), encoding)
         }
-        var usedLength = 0
-        let buffer = string.getAllBytes(withEncoding: stringEncoding, usedLength: &usedLength)
-        let newTreePointer = ts_parser_parse_string_encoding(pointer, oldTree?.pointer, buffer, UInt32(usedLength), encoding)
-        buffer?.deallocate()
         if let newTreePointer = newTreePointer {
             return TreeSitterTree(newTreePointer)
         } else {
             return nil
         }
+    }
+
+    func encode(_ string: NSString) -> Data? {
+        guard string.length > 0, let stringEncoding = encoding.stringEncoding else {
+            return nil
+        }
+        var usedLength = 0
+        guard let buffer = string.getAllBytes(withEncoding: stringEncoding, usedLength: &usedLength) else {
+            return nil
+        }
+        return Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: buffer), count: usedLength, deallocator: .custom { pointer, _ in
+            pointer.deallocate()
+        })
     }
 
     func parse(oldTree: TreeSitterTree? = nil) -> TreeSitterTree? {

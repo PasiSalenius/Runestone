@@ -40,7 +40,12 @@ final class TreeSitterLanguageLayer {
 extension TreeSitterLanguageLayer {
     func parse(_ text: NSString) {
         let ranges = [tree?.rootNode.textRange].compactMap { $0 }
-        parse(ranges, from: text)
+        guard let encodedText = parser.encode(text) else {
+            tree = nil
+            childLanguageLayerStore.removeAll()
+            return
+        }
+        parse(ranges, from: encodedText)
     }
 
     func apply(_ edit: TreeSitterInputEdit) -> LineChangeSet {
@@ -99,9 +104,9 @@ extension TreeSitterLanguageLayer {
         }
     }
 
-    private func parse(_ ranges: [TreeSitterTextRange], from text: NSString) {
+    private func parse(_ ranges: [TreeSitterTextRange], from encodedText: Data) {
         prepareParser(toParse: ranges)
-        tree = parser.parse(text)
+        tree = parser.parse(encodedText)
         childLanguageLayerStore.removeAll()
         guard let injectionsQuery = language.injectionsQuery, let node = tree?.rootNode else {
             return
@@ -112,7 +117,7 @@ extension TreeSitterLanguageLayer {
         let injectedLanguages = injectedLanguages(from: captures)
         for injectedLanguage in injectedLanguages {
             if let childLanguageLayer = childLanguageLayer(withID: injectedLanguage.id, forLanguageNamed: injectedLanguage.languageName) {
-                childLanguageLayer.parse([injectedLanguage.textRange], from: text)
+                childLanguageLayer.parse([injectedLanguage.textRange], from: encodedText)
             }
         }
     }
@@ -139,9 +144,13 @@ extension TreeSitterLanguageLayer {
         let queryCursor = TreeSitterQueryCursor(query: highlightsQuery, node: tree.rootNode)
         queryCursor.setQueryRange(range)
         queryCursor.execute()
-        let captures = queryCursor.validCaptures(in: stringView)
-        let capturesInChildren = childLanguageLayerStore.allLayers.reduce(into: []) { $0 += $1.allValidCaptures(in: range) }
-        return captures + capturesInChildren
+        var captures = queryCursor.validCaptures(in: stringView)
+        for childLanguageLayer in childLanguageLayerStore.allLayers {
+            if let childRootNode = childLanguageLayer.tree?.rootNode, childRootNode.byteRange.overlaps(range) {
+                captures += childLanguageLayer.allValidCaptures(in: range)
+            }
+        }
+        return captures
     }
 }
 
@@ -175,7 +184,7 @@ private extension TreeSitterLanguageLayer {
         injectionsQueryCursor.execute()
         let captures = injectionsQueryCursor.validCaptures(in: stringView)
         let injectedLanguages = injectedLanguages(from: captures)
-        let capturedIDs = injectedLanguages.map(\.id)
+        let capturedIDs = Set(injectedLanguages.map(\.id))
         let currentIDs = childLanguageLayerStore.allIDs
         for id in currentIDs {
             if !capturedIDs.contains(id) {
