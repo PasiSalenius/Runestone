@@ -54,6 +54,42 @@ final class TreeSitterInjectionTests: XCTestCase {
         XCTAssertEqual(numbers, ["1", "2", "5", "3"])
     }
 
+    func testCancellingStopsParsingInjectedLanguages() {
+        let text = (0 ..< 1_000).map { "x = [\($0)];" }.joined(separator: "\n")
+        let stringView = StringView(string: text)
+        let lineManager = LineManager(stringView: stringView)
+        lineManager.rebuild()
+        let provider = LanguageProvider()
+        let languageMode = TreeSitterInternalLanguageMode(
+            language: TreeSitterLanguage.javaScriptWithJSON.internalLanguage,
+            languageProvider: provider,
+            stringView: stringView,
+            lineManager: lineManager)
+
+        XCTAssertFalse(languageMode.parse(text as NSString) { provider.requestCount >= 10 })
+        XCTAssertEqual(provider.requestCount, 10)
+        XCTAssertFalse(languageMode.canHighlight)
+
+        XCTAssertTrue(languageMode.parse(text as NSString) { false })
+        XCTAssertEqual(provider.requestCount, 1_010)
+        let captures = languageMode.captures(in: ByteRange(utf16Range: NSRange(location: 0, length: text.utf16.count)))
+        XCTAssertEqual(captures.filter { $0.name == "number" }.count, 1_000)
+    }
+
+    func testCancellationIsCheckedWhenNothingMatchesInjectionsQuery() {
+        let text = String(repeating: "x;\n", count: 10_000)
+        func checkCount(language: TreeSitterLanguage) -> Int {
+            var count = 0
+            _ = TextViewState(text: text, language: language, languageProvider: LanguageProvider(), parsingTimeout: 60) {
+                count += 1
+                return false
+            }
+            return count
+        }
+        let checkCountWithoutQuery = checkCount(language: TreeSitterLanguage(tree_sitter_javascript()))
+        XCTAssertGreaterThan(checkCount(language: .javaScriptWithJSON), checkCountWithoutQuery + 100)
+    }
+
     func testManyInjectedRangesPerformance() {
         let lines = (0 ..< 5_000).map { "x = [\"content_delta\", \($0), [\"some streamed text\", true, null]];" }
         let text = lines.joined(separator: "\n")
@@ -90,7 +126,10 @@ private final class LanguageProvider: TreeSitterLanguageProvider {
     private let javaScript = TreeSitterLanguage.javaScriptWithJSON
     private let json = TreeSitterLanguage(tree_sitter_json(), highlightsQuery: .init(string: "(number) @number"))
 
+    private(set) var requestCount = 0
+
     func treeSitterLanguage(named languageName: String) -> TreeSitterLanguage? {
+        requestCount += 1
         switch languageName {
         case "javascript":
             return javaScript

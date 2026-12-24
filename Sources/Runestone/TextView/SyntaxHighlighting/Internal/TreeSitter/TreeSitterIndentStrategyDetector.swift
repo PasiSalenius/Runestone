@@ -11,7 +11,7 @@ final class TreeSitterIndentStrategyDetector {
         self.stringView = stringView
     }
 
-    func detect() -> DetectedIndentStrategy {
+    func detect(isCancelled: () -> Bool) -> DetectedIndentStrategy {
         var shouldScan = true
         let iterator = lineManager.createLineIterator()
         var lineCountBeginningWithTab = 0
@@ -22,6 +22,9 @@ final class TreeSitterIndentStrategyDetector {
         var lowestSpaceCount = Int.max
         var detectedStrategy: DetectedIndentStrategy = .unknown
         while let line = iterator.next(), shouldScan {
+            guard !isCancelled() else {
+                return .unknown
+            }
             scannedLineCount += 1
             let point = TreeSitterTextPoint(row: UInt32(line.index), column: 0)
             let node = tree.rootNode.descendantForRange(from: point, to: point)

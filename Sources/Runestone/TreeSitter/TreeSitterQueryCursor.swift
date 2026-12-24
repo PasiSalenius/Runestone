@@ -33,6 +33,26 @@ final class TreeSitterQueryCursor {
         guard haveExecuted else {
             fatalError("Cannot get captures of a query that has not been executed.")
         }
+        return remainingValidCaptures(in: stringView)
+    }
+
+    /// Executes the query and returns the captures found before `isCancelled` returns `true`.
+    func executeForValidCaptures(in stringView: StringView, isCancelled: () -> Bool) -> [TreeSitterCapture] {
+        haveExecuted = true
+        return withoutActuallyEscaping(isCancelled) { isCancelled in
+            let progress = QueryProgress(isCancelled: isCancelled)
+            var options = TSQueryCursorOptions(payload: Unmanaged.passUnretained(progress).toOpaque(), progress_callback: shouldCancel)
+            // The cursor keeps the pointer to the options while it's advanced.
+            return withExtendedLifetime(progress) {
+                withUnsafePointer(to: &options) { optionsPointer in
+                    ts_query_cursor_exec_with_options(pointer, query.pointer, node.rawValue, optionsPointer)
+                    return remainingValidCaptures(in: stringView)
+                }
+            }
+        }
+    }
+
+    private func remainingValidCaptures(in stringView: StringView) -> [TreeSitterCapture] {
         var match = TSQueryMatch(id: 0, pattern_index: 0, capture_count: 0, captures: nil)
         var result: [TreeSitterCapture] = []
         while ts_query_cursor_next_match(pointer, &match) {
@@ -52,4 +72,17 @@ final class TreeSitterQueryCursor {
         }
         return result
     }
+}
+
+private final class QueryProgress {
+    let isCancelled: () -> Bool
+
+    init(isCancelled: @escaping () -> Bool) {
+        self.isCancelled = isCancelled
+    }
+}
+
+private func shouldCancel(state: UnsafeMutablePointer<TSQueryCursorState>?) -> Bool {
+    let progress: QueryProgress = Unmanaged.fromOpaque(state!.pointee.payload).takeUnretainedValue()
+    return progress.isCancelled()
 }

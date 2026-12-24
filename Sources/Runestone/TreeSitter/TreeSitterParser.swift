@@ -35,14 +35,21 @@ final class TreeSitterParser {
         return parse(encodedText, oldTree: oldTree)
     }
 
-    func parse(_ encodedText: Data, oldTree: TreeSitterTree? = nil) -> TreeSitterTree? {
-        let newTreePointer = encodedText.withUnsafeBytes { bytes in
-            let buffer = bytes.bindMemory(to: CChar.self)
-            return ts_parser_parse_string_encoding(pointer, oldTree?.pointer, buffer.baseAddress, UInt32(buffer.count), encoding)
+    /// Returns `nil` when `isCancelled` returns `true` during the parse.
+    func parse(_ encodedText: Data, oldTree: TreeSitterTree? = nil, isCancelled: () -> Bool = { false }) -> TreeSitterTree? {
+        let newTreePointer = withoutActuallyEscaping(isCancelled) { isCancelled in
+            encodedText.withUnsafeBytes { bytes in
+                let input = TreeSitterDataInput(bytes: bytes.bindMemory(to: CChar.self), encoding: encoding, isCancelled: isCancelled)
+                return withExtendedLifetime(input) {
+                    ts_parser_parse_with_options(pointer, oldTree?.pointer, input.makeTSInput(), input.makeTSParseOptions())
+                }
+            }
         }
         if let newTreePointer = newTreePointer {
             return TreeSitterTree(newTreePointer)
         } else {
+            // A cancelled parse would otherwise be resumed by the next one.
+            ts_parser_reset(pointer)
             return nil
         }
     }

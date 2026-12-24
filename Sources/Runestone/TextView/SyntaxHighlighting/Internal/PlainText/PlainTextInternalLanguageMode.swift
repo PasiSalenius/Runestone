@@ -3,6 +3,10 @@ import Foundation
 final class PlainTextInternalLanguageMode: InternalLanguageMode {
     func parse(_ text: NSString) {}
 
+    func parse(_ text: NSString, isCancelled: () -> Bool) -> Bool {
+        !isCancelled()
+    }
+
     func parse(_ text: NSString, completion: @escaping ((Bool) -> Void)) {
         completion(true)
     }
@@ -38,7 +42,7 @@ final class PlainTextInternalLanguageMode: InternalLanguageMode {
         InsertLineBreakIndentStrategy(indentLevel: 0, insertExtraLineBreak: false)
     }
 
-    func detectIndentStrategy() -> DetectedIndentStrategy {
+    func detectIndentStrategy(isCancelled: () -> Bool) -> DetectedIndentStrategy {
         .unknown
     }
 }

@@ -43,6 +43,12 @@ final class TreeSitterInternalLanguageMode: InternalLanguageMode {
         }
     }
 
+    func parse(_ text: NSString, isCancelled: () -> Bool) -> Bool {
+        parseLock.withLock {
+            rootLanguageLayer.parse(text, isCancelled: isCancelled)
+        }
+    }
+
     func parse(_ text: NSString, completion: @escaping ((Bool) -> Void)) {
         operationQueue.cancelAllOperations()
         let operation = BlockOperation()
@@ -120,10 +126,10 @@ final class TreeSitterInternalLanguageMode: InternalLanguageMode {
         }
     }
 
-    func detectIndentStrategy() -> DetectedIndentStrategy {
+    func detectIndentStrategy(isCancelled: () -> Bool) -> DetectedIndentStrategy {
         if let tree = rootLanguageLayer.tree {
             let detector = TreeSitterIndentStrategyDetector(lineManager: lineManager, tree: tree, stringView: stringView)
-            return detector.detect()
+            return detector.detect(isCancelled: isCancelled)
         } else {
             return .unknown
         }

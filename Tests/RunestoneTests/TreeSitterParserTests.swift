@@ -74,4 +74,39 @@ final class TreeSitterParserTests: XCTestCase {
         let newTree = parser.parse(oldTree: oldTree)
         XCTAssertEqual(newTree!.rootNode.expressionString!, oldTree!.rootNode.expressionString!)
     }
+
+    func testCancelledParseIsNotResumedByNextParse() throws {
+        let parser = TreeSitterParser(encoding: TSInputEncodingUTF16LE)
+        parser.language = tree_sitter_javascript()
+        let longText = String(repeating: "let foo = [1, 2, 3];\n", count: 5_000) as NSString
+        var checkCount = 0
+        let cancelledTree = parser.parse(try XCTUnwrap(parser.encode(longText))) {
+            checkCount += 1
+            return checkCount == 10
+        }
+        XCTAssertNil(cancelledTree)
+        XCTAssertEqual(checkCount, 10)
+
+        let tree = parser.parse("let foo = \"Hello world\"" as NSString)
+        let expressionString = "(program (lexical_declaration (variable_declarator name: (identifier) value: (string))))"
+        XCTAssertEqual(tree?.rootNode.expressionString, expressionString)
+    }
+
+    func testCancellingWhileBalancing() throws {
+        let parser = TreeSitterParser(encoding: TSInputEncodingUTF16LE)
+        parser.language = tree_sitter_javascript()
+        let text = try XCTUnwrap(parser.encode(String(repeating: "let foo = [1, 2, 3];\n", count: 5_000) as NSString))
+        var totalCheckCount = 0
+        XCTAssertNotNil(parser.parse(text) {
+            totalCheckCount += 1
+            return false
+        })
+        var checkCount = 0
+        XCTAssertNil(parser.parse(text) {
+            checkCount += 1
+            return checkCount == totalCheckCount
+        })
+        let tree = parser.parse("foo;" as NSString)
+        XCTAssertEqual(tree?.rootNode.expressionString, "(program (expression_statement (identifier)))")
+    }
 }

@@ -7,6 +7,7 @@ struct InsertLineBreakIndentStrategy {
 
 protocol InternalLanguageMode: AnyObject {
     func parse(_ text: NSString)
+    func parse(_ text: NSString, isCancelled: () -> Bool) -> Bool
     func parse(_ text: NSString, completion: @escaping ((Bool) -> Void))
     func textDidChange(_ change: TextChange) -> LineChangeSet
     func createLineSyntaxHighlighter() -> LineSyntaxHighlighter
@@ -16,5 +17,11 @@ protocol InternalLanguageMode: AnyObject {
         from startLinePosition: LinePosition,
         to endLinePosition: LinePosition,
         using indentStrategy: IndentStrategy) -> InsertLineBreakIndentStrategy
-    func detectIndentStrategy() -> DetectedIndentStrategy
+    func detectIndentStrategy(isCancelled: () -> Bool) -> DetectedIndentStrategy
+}
+
+extension InternalLanguageMode {
+    func detectIndentStrategy() -> DetectedIndentStrategy {
+        detectIndentStrategy { false }
+    }
 }

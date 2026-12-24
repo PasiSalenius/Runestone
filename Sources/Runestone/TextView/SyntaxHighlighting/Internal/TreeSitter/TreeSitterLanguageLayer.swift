@@ -38,14 +38,22 @@ final class TreeSitterLanguageLayer {
 
 // MARK: - Parsing
 extension TreeSitterLanguageLayer {
-    func parse(_ text: NSString) {
+    /// Returns `false` and discards the trees when `isCancelled` returns `true` during the parse.
+    @discardableResult
+    func parse(_ text: NSString, isCancelled: () -> Bool = { false }) -> Bool {
         let ranges = [tree?.rootNode.textRange].compactMap { $0 }
         guard let encodedText = parser.encode(text) else {
             tree = nil
             childLanguageLayerStore.removeAll()
-            return
+            return true
         }
-        parse(ranges, from: encodedText)
+        parse(ranges, from: encodedText, isCancelled: isCancelled)
+        guard !isCancelled() else {
+            tree = nil
+            childLanguageLayerStore.removeAll()
+            return false
+        }
+        return true
     }
 
     func apply(_ edit: TreeSitterInputEdit) -> LineChangeSet {
@@ -104,20 +112,22 @@ extension TreeSitterLanguageLayer {
         }
     }
 
-    private func parse(_ ranges: [TreeSitterTextRange], from encodedText: Data) {
+    private func parse(_ ranges: [TreeSitterTextRange], from encodedText: Data, isCancelled: () -> Bool) {
         prepareParser(toParse: ranges)
-        tree = parser.parse(encodedText)
+        tree = parser.parse(encodedText, isCancelled: isCancelled)
         childLanguageLayerStore.removeAll()
         guard let injectionsQuery = language.injectionsQuery, let node = tree?.rootNode else {
             return
         }
         let queryCursor = TreeSitterQueryCursor(query: injectionsQuery, node: node)
-        queryCursor.execute()
-        let captures = queryCursor.validCaptures(in: stringView)
+        let captures = queryCursor.executeForValidCaptures(in: stringView, isCancelled: isCancelled)
         let injectedLanguages = injectedLanguages(from: captures)
         for injectedLanguage in injectedLanguages {
+            guard !isCancelled() else {
+                return
+            }
             if let childLanguageLayer = childLanguageLayer(withID: injectedLanguage.id, forLanguageNamed: injectedLanguage.languageName) {
-                childLanguageLayer.parse([injectedLanguage.textRange], from: encodedText)
+                childLanguageLayer.parse([injectedLanguage.textRange], from: encodedText, isCancelled: isCancelled)
             }
         }
     }

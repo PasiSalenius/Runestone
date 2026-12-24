@@ -55,6 +55,51 @@ public final class TextViewState {
         self.languageMode = PlainTextInternalLanguageMode()
         prepare(with: text)
     }
+
+    /// Creates state that can be passed to an instance of ``TextView``, unless it is cancelled.
+    ///
+    /// If parsing the text takes longer than the timeout, the created state will use an instance of ``PlainTextLanguageMode``.
+    /// - Parameters:
+    ///   - text: The text to display in the text view.
+    ///   - theme: The theme to use when syntax highlighting the text.
+    ///   - language: The language to use when parsing the text.
+    ///   - languageProvider: Object that can provide embedded languages on demand. A strong reference will be stored to the language provider.
+    ///   - parsingTimeout: The maximum time in seconds to spend on parsing the text.
+    ///   - isCancelled: Called repeatedly on the current thread. Return `true` to stop, in which case the initializer returns `nil`.
+    public init?(
+        text: String,
+        theme: Theme = DefaultTheme(),
+        language: TreeSitterLanguage,
+        languageProvider: TreeSitterLanguageProvider? = nil,
+        parsingTimeout: TimeInterval,
+        isCancelled: () -> Bool
+    ) {
+        guard !isCancelled() else {
+            return nil
+        }
+        let stringView = StringView(string: NSMutableString(string: text))
+        let lineManager = LineManager(stringView: stringView)
+        lineManager.estimatedLineHeight = theme.font.totalLineHeight
+        lineManager.rebuild()
+        let treeSitterLanguageMode = TreeSitterInternalLanguageMode(
+            language: language.internalLanguage,
+            languageProvider: languageProvider,
+            stringView: stringView,
+            lineManager: lineManager)
+        let deadline = ProcessInfo.processInfo.systemUptime + parsingTimeout
+        let shouldStop = { isCancelled() || ProcessInfo.processInfo.systemUptime >= deadline }
+        let isParsed = treeSitterLanguageMode.parse(text as NSString, isCancelled: shouldStop)
+        let detectedIndentStrategy = isParsed ? treeSitterLanguageMode.detectIndentStrategy(isCancelled: shouldStop) : .unknown
+        guard !isCancelled() else {
+            return nil
+        }
+        self.theme = theme
+        self.stringView = stringView
+        self.lineManager = lineManager
+        self.languageMode = isParsed ? treeSitterLanguageMode : PlainTextInternalLanguageMode()
+        self.detectedIndentStrategy = detectedIndentStrategy
+        detectLines()
+    }
 }
 
 private extension TextViewState {
@@ -63,8 +108,12 @@ private extension TextViewState {
         lineManager.estimatedLineHeight = theme.font.totalLineHeight
         lineManager.rebuild()
         languageMode.parse(nsString)
-        lengthOfLongestLine = lineManager.initialLongestLine?.data.totalLength
         detectedIndentStrategy = languageMode.detectIndentStrategy()
+        detectLines()
+    }
+
+    private func detectLines() {
+        lengthOfLongestLine = lineManager.initialLongestLine?.data.totalLength
         let lineEndingDetector = LineEndingDetector(lineManager: lineManager, stringView: stringView)
         detectedLineEndings = lineEndingDetector.detect()
     }
