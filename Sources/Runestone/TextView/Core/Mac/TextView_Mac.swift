@@ -768,6 +768,16 @@ open class TextView: NSView, NSMenuItemValidation {
         textViewController.replaceText(in: range, with: text)
     }
 
+    /// Replaces the text in the specified range as part of loading content, not as an edit made by the user.
+    ///
+    /// The text is inserted without changing its line endings. The change can't be undone, isn't reported to the delegate, and doesn't scroll. A selection after the range moves along with its text.
+    /// - Parameters:
+    ///   - range: A range of text in the document.
+    ///   - text: A string to replace the text in range.
+    public func updateContent(in range: NSRange, with text: String) {
+        textViewController.updateContent(in: range, with: text)
+    }
+
     /// Implemented to override the default action of enabling or disabling a specific menu item.
     /// - Parameter menuItem: An NSMenuItem object that represents the menu item.
     /// - Returns: `true` to enable menuItem, `false` to disable it.

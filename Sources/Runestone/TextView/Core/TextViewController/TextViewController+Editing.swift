@@ -42,6 +42,30 @@ extension TextViewController {
         }
     }
 
+    func updateContent(in range: NSRange, with string: String) {
+        let isBeforeEnd = range.upperBound < stringView.string.length
+        let textEditHelper = TextEditHelper(stringView: stringView, lineManager: lineManager, lineEndings: lineEndings)
+        let textEditResult = textEditHelper.replaceText(in: range, with: string)
+        let lineChangeSet = textEditResult.lineChangeSet
+        lineChangeSet.union(with: languageMode.textDidChange(textEditResult.textChange))
+        applyLineChangesToLayoutManager(lineChangeSet)
+        if isBeforeEnd, let oldSelectedRange = selectedRange {
+            #if os(iOS)
+            textView.inputDelegate?.selectionWillChange(textView)
+            #endif
+            let offset = oldSelectedRange.location >= range.upperBound ? (string as NSString).length - range.length : 0
+            let newSelectedRange = NSRange(location: oldSelectedRange.location + offset, length: oldSelectedRange.length)
+            selectedRange = newSelectedRange.capped(to: stringView.string.length)
+            #if os(iOS)
+            textView.inputDelegate?.selectionDidChange(textView)
+            #endif
+        }
+        textView.setNeedsLayout()
+        if TextEditResult(textChange: textEditResult.textChange, lineChangeSet: lineChangeSet).didAddOrRemoveLines {
+            invalidateContentSizeIfNeeded()
+        }
+    }
+
     func replaceText(in batchReplaceSet: BatchReplaceSet) {
         guard !batchReplaceSet.replacements.isEmpty else {
             return

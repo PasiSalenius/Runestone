@@ -31,6 +31,28 @@ final class TextViewTestsMac: XCTestCase {
         textView.keyDown(with: try .keyEvent(pressing: .upArrow))
         XCTAssertEqual(textView.selectedRange(), NSRange(location: 0, length: 0))
     }
+
+    func testUpdatingContentKeepsLineEndingsAndSelection() {
+        let textView = makeTextView(withText: "head\r\n\r\nbody")
+        textView.lineEndings = .crlf
+        textView.setSelectedRange(NSRange(location: 8, length: 4))
+
+        textView.updateContent(in: NSRange(location: 12, length: 0), with: "\nmore")
+        XCTAssertEqual(textView.text, "head\r\n\r\nbody\nmore")
+        XCTAssertEqual(textView.selectedRange(), NSRange(location: 8, length: 4))
+
+        textView.updateContent(in: NSRange(location: 0, length: 4), with: "longer head")
+        XCTAssertEqual(textView.text, "longer head\r\n\r\nbody\nmore")
+        XCTAssertEqual(textView.selectedRange(), NSRange(location: 15, length: 4))
+    }
+
+    func testUpdatingContentKeepsSelectionInsideShorterText() {
+        let textView = makeTextView(withText: "head\r\n\r\nbody")
+        textView.setSelectedRange(NSRange(location: 0, length: 12))
+
+        textView.updateContent(in: NSRange(location: 0, length: 4), with: "h")
+        XCTAssertEqual(textView.selectedRange(), NSRange(location: 0, length: 9))
+    }
 }
 
 private extension TextViewTestsMac {
