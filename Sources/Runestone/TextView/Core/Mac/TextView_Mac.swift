@@ -750,6 +750,11 @@ open class TextView: NSView, NSMenuItemValidation {
         textViewController.removeHighlights(forCategory: category)
     }
 
+    /// Synchronously displays the visible lines. This can be used to immediately update the visible lines after setting the theme. Use with caution as redisplaying the visible lines can be a costly operation.
+    public func redisplayVisibleLines() {
+        textViewController.layoutManager.redisplayVisibleLines()
+    }
+
     /// Scrolls the text view to reveal the text in the specified range.
     ///
     /// The function will scroll the text view as little as possible while revealing as much as possible of the specified range. It is not guaranteed that the entire range is visible after performing the scroll.
